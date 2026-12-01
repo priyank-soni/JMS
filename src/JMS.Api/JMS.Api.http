@@ -1,0 +1,6 @@
+@JMS.Api_HostAddress = http://localhost:5040
+
+GET {{JMS.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

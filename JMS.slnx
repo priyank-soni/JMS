@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/JMS.Api/JMS.Api.csproj" />
+    <Project Path="src/JMS.Application/JMS.Application.csproj" />
+    <Project Path="src/JMS.Domain/JMS.Domain.csproj" />
+    <Project Path="src/JMS.Infrastructure/JMS.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/JMS.Api.IntegrationTests/JMS.Api.IntegrationTests.csproj" />
+    <Project Path="tests/JMS.Application.IntegrationTests/JMS.Application.IntegrationTests.csproj" />
+    <Project Path="tests/JMS.Application.UnitTests/JMS.Application.UnitTests.csproj" />
+    <Project Path="tests/JMS.ArchitectureTests/JMS.ArchitectureTests.csproj" />
+    <Project Path="tests/JMS.Domain.UnitTests/JMS.Domain.UnitTests.csproj" />
+  </Folder>
+</Solution>
