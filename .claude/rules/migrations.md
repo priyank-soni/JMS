@@ -30,11 +30,11 @@ paths:
 - Never edit, delete, rename, or reorder a migration that is merged or applied to any shared database. Fix forward with a new migration.
 - `dotnet ef migrations remove` is only for the latest migration that exists only on your machine.
 
-## 3. Backward-Compatible Changes (Expand/Contract)
-- The old application version keeps running while a migration is applied, so every migration must work with the currently deployed code.
-- New columns are nullable or have a default. Never add a required column without a default to a table that has data.
-- Rename or change a column's type in steps across releases: add the new column → backfill → switch the code → drop the old column in a later release.
-- Destructive operations (`DropTable`, `DropColumn`, narrowing a type, deleting data) need explicit approval and belong in a later release than the code change that stopped using them. List them in the summary.
+## 3. Data-Preserving Changes
+- Deploys take a planned downtime (`project.md` §1): the old version is stopped before the migration runs, so a migration only has to work with the new code.
+- Never add a required column without a default to a table that has data; give it a default, or add it nullable, backfill it in a data migration (§4), then make it required.
+- A rename or type change may ship in one migration if the generated SQL keeps the data: `RenameColumn`/`AlterColumn`, never drop + add. Check the SQL (§1).
+- Destructive operations (`DropTable`, `DropColumn`, narrowing a type, deleting data) need explicit approval. List them in the summary.
 
 ## 4. Data Migrations
 - If a migration rewrites or backfills a table that already holds data, say so in the summary. Online-index techniques are not used by default; `project.md` states table scale, and adding them is Ask First.
@@ -53,7 +53,7 @@ paths:
 
 ## 6. Applying Migrations
 - Apply locally with `dotnet ef database update`, after asking the user. Never point it at a shared, staging, or production database.
-- Production: back up the database, apply the migration bundle (`dotnet ef migrations bundle`), then start the new API. Never call `Database.Migrate()` at startup.
+- Production: stop the API, back up the database, apply the migration bundle (`dotnet ef migrations bundle`), then start the new API. Never call `Database.Migrate()` at startup.
 
 ## Completion Checklist
 For changes that add or modify a migration, end your summary with **Schema notes**:

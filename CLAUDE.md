@@ -33,7 +33,7 @@ tests/
   JMS.ArchitectureTests/              layer dependency rules
 
 docs/
-  adr/                 architecture decision records
+  adr/                 architecture decision records (created with the first ADR)
 ```
 
 ## Commands

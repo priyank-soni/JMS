@@ -5,12 +5,15 @@ The other rule files are generic and reusable across projects; this file holds t
 ## 1. Context & Scale
 - A single jewellery shop in India: 2–5 users, one instance. Every user sees all of the shop's data; there are no tenants and no per-user ownership.
 - Shop tables stay small; no online-index techniques are needed.
+- Deploys take a short planned downtime (after shop hours): stop the API, back up, migrate, start the new version (`migrations.md` §3, §6).
+- List endpoints: default page size 20, maximum 100.
 - The API serves a separately deployed frontend that is not decided yet. Do not add CORS, antiforgery, or `SameSite` configuration until it is; ask first.
 - There are no external systems and no outbound HTTP calls yet. Candidates (rate feed, SMS, hallmark lookup) are Ask First.
 
 ## 2. Ubiquitous Language
 - Use the shop's terms: `Item`, `Bill`, `MetalRate`, `Customer`, `Advance`, `Return`, `Purity`, making charges, shop day. Ask when a term is unclear or used inconsistently.
 - A bill has a human-facing bill number, separate from its GUID ID.
+- The generic rule files use examples such as `Order`, `Product`, and `Refund`. Read them as `Bill`, `Item`, and `Return`; never create those example types.
 
 ## 3. Time
 - Business time zone: `Asia/Kolkata` (IST). A business day is a *shop day*, computed by `ShopCalendar.Today(DateTimeOffset utcNow)` in Domain.
@@ -58,3 +61,27 @@ The other rule files are generic and reusable across projects; this file holds t
 - Money and weight arithmetic with midpoint cases: bill line pricing, rounding, GST, balances. Boundaries include zero or negative weight.
 - Concurrency: two concurrent sales of the same `Item`, and two concurrent payments on the same `Bill`.
 - Critical workflow: set rate → create bill → take payment → return item.
+
+## 10. Not Built Yet
+The rules reference these as if they exist; they don't yet. The first use case that needs one creates it as the owning rule describes. Delete the entry when it lands.
+
+| Name | Owner rule |
+|---|---|
+| `Result`/`Result<T>`, `Error`, `ErrorType`, `ValidationError`, `ToError()`, `ToProblem()` | `errors.md` §1, §5, §6 |
+| `Common.ValidationFailed`, `Common.ConcurrencyConflict`, `ConcurrencyConflictException`, `DuplicateException`, global `IExceptionHandler`s | `errors.md` §3, §4 |
+| `ShopCalendar` | §3 |
+| `ICurrentUser`, `Policies.Staff`/`OwnerOnly`, `AppUser`, `AuthController` | `security.md` §1, §2; §5 |
+| `IAppDbContext`, `AddApplication()`/`AddInfrastructure()` | `architecture.md` §3, §7 |
+| `LayerDependencyTests`, `PostgresFixture` | `testing.md` §1, §3 |
+| `docs/adr/` | `architecture.md` §8 (created with the first ADR) |
+
+## 11. Known Plugin Conflicts
+Plugins (e.g. dotnet-agent-kit) inject guidance that contradicts this repo. The repo wins (`workflow.md`):
+
+| Plugin says | This repo |
+|---|---|
+| Modular slices, `IModule`, Contracts projects | Clean Architecture, no modules (`architecture.md`) |
+| Minimal API, one `IEndpoint` per feature | Controllers only (`api-design.md`) |
+| Error codes `module.kebab-reason` | `Feature.Reason`, e.g. `Payment.DuplicateRequest` (`errors.md` §5) |
+| Handlers behind an `IHandler` marker | Plain `sealed` handlers, no handler interface (`architecture.md` §3) |
+| `Result<T>` only outside HTTP handlers | Application handlers return `Result`; controllers map with `ToProblem()` (`errors.md` §5) |
