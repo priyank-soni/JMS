@@ -15,7 +15,7 @@ paths:
 
 ## 1. Creating Migrations
 - Generate migrations with `dotnet ef migrations add <Name>` (commands in `CLAUDE.md`). Never write migration, designer, or model snapshot files by hand.
-- Name migrations in PascalCase after the change: `AddOrderShippedAt`, `CreateInvoicesTable`. Never `Update1`, `Fix`, or dates.
+- Name migrations in PascalCase after the change: `AddItemHuid`, `CreateBillsTable`. Never `Update1`, `Fix`, or dates.
 - One migration per logical change, committed together with the model change, its designer file, and the updated snapshot.
 - Review every generated migration before finishing:
   - no unintended drops; EF reads a renamed property as drop + add, which loses data
@@ -37,23 +37,31 @@ paths:
 - Destructive operations (`DropTable`, `DropColumn`, narrowing a type, deleting data) need explicit approval and belong in a later release than the code change that stopped using them. List them in the summary.
 
 ## 4. Large Tables & Data Migrations
-- Flag schema changes on large or busy tables (new indexes, type changes, backfills); they can lock the table. Use the provider's online options where available (e.g. PostgreSQL `CREATE INDEX CONCURRENTLY` via `migrationBuilder.Sql(..., suppressTransaction: true)`).
+- Flag schema changes on large tables (new indexes, type changes, backfills); they can lock the table. Use PostgreSQL `CREATE INDEX CONCURRENTLY` via `migrationBuilder.Sql(..., suppressTransaction: true)` where needed.
 - Keep data changes in their own migration, separate from schema changes. Data migrations are SQL only, deterministic, and safe to re-run; never call application or domain code from a migration, and never silently overwrite existing values.
 - Backfill large tables in batches or with a separate job, not one `UPDATE` inside the migration.
 - `HasData` seeds reference data only (lookup values that every environment needs). Never seed test, demo, or environment-specific data.
 
 ## 5. Model Configuration
-- Set explicit string max lengths, decimal precision (`HasPrecision(18, 2)` for money), and required/optional on every property.
-- Map value objects as owned or complex types, and strongly typed IDs with value converters.
+- Set explicit string max lengths and required/optional on every property, and this decimal precision:
+
+  | Value | Precision |
+  |---|---|
+  | Amount (INR) | `HasPrecision(18, 2)` |
+  | Weight (grams) | `HasPrecision(10, 3)` |
+  | Metal rate (INR per gram) | `HasPrecision(18, 2)` |
+  | Purity (fineness, e.g. 0.916) | `HasPrecision(4, 3)` |
+- Map value objects as owned or complex types.
 - Store enums as strings (`HasConversion<string>()` with a max length) unless the project already stores integers.
 - Configure delete behavior explicitly for every relationship (`OnDelete(...)`); EF's default cascade on required relationships can delete more than intended.
 - Back critical invariants with database constraints in the same change: unique indexes for business uniqueness, check constraints (`ToTable(t => t.HasCheckConstraint(...))`) for value rules.
 - EF creates foreign-key indexes by convention, and constraint indexes are part of the change. Add other (performance) indexes only with approval (see `performance.md`).
-- The aggregate root's concurrency token is configured here (`IsRowVersion()` / `IsConcurrencyToken()`; see `architecture.md`).
+- Contended aggregates (at minimum `Item`) use PostgreSQL `xmin` as the concurrency token (`builder.Property<uint>("xmin").IsRowVersion()`; see `architecture.md`).
+- Payments and advances have a unique index on their `IdempotencyKey` column (see `api-design.md`).
 
 ## 6. Applying Migrations
 - Apply locally with `dotnet ef database update` (it asks for approval). Never point it at a shared, staging, or production database.
-- Shared environments apply migrations through the deployment pipeline (idempotent script or migration bundle). Do not add `Database.Migrate()` at application startup unless the project already does.
+- Production: back up the database, apply the migration bundle (`dotnet ef migrations bundle`), then start the new API. Never call `Database.Migrate()` at startup.
 
 ## Completion Checklist
 For changes that add or modify a migration, end your summary with **Schema notes**:
