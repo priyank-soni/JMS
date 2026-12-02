@@ -1,72 +1,316 @@
+# ============================================================
+# .editorconfig - .NET 10 Web API
+# Formatting, code style, naming, and analyzer severities.
+# Enforced on build by Directory.Build.props
+# (EnforceCodeStyleInBuild, GenerateDocumentationFile, TreatWarningsAsErrors).
+#
+# Severity guide (TreatWarningsAsErrors is on):
+#   error / warning -> breaks the build
+#   suggestion      -> IDE hint only
+# Rule of thumb: a rule breaks the build only if it catches a real bug
+# or `dotnet format` can fix it automatically. Judgement calls are
+# suggestions.
+#
+# Fix most build-breaking style errors with:  dotnet format
+# ============================================================
+
 root = true
+
+# ============================================================
+# 1. All files
+# ============================================================
 
 [*]
 charset = utf-8
 end_of_line = lf
-indent_style = space
-indent_size = 4
 insert_final_newline = true
 trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+tab_width = 4
 
-[*.{csproj,props,targets,slnx,xml,json}]
-indent_size = 2
-
-[*.md]
-trim_trailing_whitespace = false
+# ============================================================
+# 2. C# files
+# ============================================================
 
 [*.cs]
-# Namespaces and usings
-csharp_style_namespace_declarations = file_scoped:warning
-csharp_using_directive_placement = outside_namespace:warning
-dotnet_sort_system_directives_first = true
 
-# var: use it when the type is apparent
-csharp_style_var_for_built_in_types = false:suggestion
-csharp_style_var_when_type_is_apparent = true:suggestion
-csharp_style_var_elsewhere = false:suggestion
-
-# Modern C#
-csharp_style_prefer_primary_constructors = true:suggestion
-dotnet_style_prefer_collection_expression = when_types_loosely_match:suggestion
-csharp_style_prefer_switch_expression = true:suggestion
-csharp_style_prefer_pattern_matching = true:suggestion
-csharp_style_pattern_matching_over_is_with_cast_check = true:suggestion
-csharp_style_pattern_matching_over_as_with_null_check = true:suggestion
-csharp_style_expression_bodied_methods = when_on_single_line:silent
-csharp_style_expression_bodied_properties = true:suggestion
-csharp_prefer_braces = true:warning
-dotnet_style_readonly_field = true:warning
-
-# Formatting
+# ------------------------------------------------------------
+# 2.1 Formatting (IDE0055)
+# ------------------------------------------------------------
 csharp_new_line_before_open_brace = all
 csharp_new_line_before_else = true
 csharp_new_line_before_catch = true
 csharp_new_line_before_finally = true
+csharp_new_line_before_members_in_object_initializers = true
+csharp_new_line_before_members_in_anonymous_types = true
+csharp_new_line_between_query_expression_clauses = true
 
-# Naming
-dotnet_naming_symbols.interfaces.applicable_kinds = interface
-dotnet_naming_style.prefix_i.required_prefix = I
-dotnet_naming_style.prefix_i.capitalization = pascal_case
-dotnet_naming_rule.interfaces_start_with_i.symbols = interfaces
-dotnet_naming_rule.interfaces_start_with_i.style = prefix_i
-dotnet_naming_rule.interfaces_start_with_i.severity = warning
+csharp_indent_block_contents = true
+csharp_indent_braces = false
+csharp_indent_case_contents = true
+csharp_indent_switch_labels = true
+csharp_indent_labels = flush_left
 
-dotnet_naming_symbols.async_methods.applicable_kinds = method
-dotnet_naming_symbols.async_methods.required_modifiers = async
-dotnet_naming_style.async_suffix.required_suffix = Async
-dotnet_naming_style.async_suffix.capitalization = pascal_case
-dotnet_naming_rule.async_methods_end_in_async.symbols = async_methods
-dotnet_naming_rule.async_methods_end_in_async.style = async_suffix
-dotnet_naming_rule.async_methods_end_in_async.severity = warning
+csharp_space_after_cast = false
+csharp_space_after_keywords_in_control_flow_statements = true
+csharp_space_between_parentheses = false
+csharp_space_around_binary_operators = before_and_after
+csharp_space_after_comma = true
+csharp_space_before_comma = false
+csharp_space_after_dot = false
+csharp_space_before_dot = false
+csharp_space_after_semicolon_in_for_statement = true
+csharp_space_before_semicolon_in_for_statement = false
+csharp_space_between_method_declaration_parameter_list_parentheses = false
+csharp_space_between_method_call_parameter_list_parentheses = false
+csharp_space_between_method_declaration_empty_parameter_list_parentheses = false
+csharp_space_between_method_call_empty_parameter_list_parentheses = false
+csharp_space_before_open_square_brackets = false
+csharp_space_between_square_brackets = false
 
-dotnet_naming_symbols.private_fields.applicable_kinds = field
-dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_diagnostic.IDE0055.severity = warning
+
+# ------------------------------------------------------------
+# 2.2 Namespaces and usings
+# ------------------------------------------------------------
+csharp_style_namespace_declarations = file_scoped
+dotnet_diagnostic.IDE0161.severity = error        # file-scoped namespaces
+
+dotnet_style_namespace_match_folder = true
+dotnet_diagnostic.IDE0130.severity = error        # namespace matches folder
+
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+csharp_using_directive_placement = outside_namespace
+dotnet_diagnostic.IDE0065.severity = warning      # using placement
+
+dotnet_diagnostic.IDE0005.severity = error        # unnecessary usings
+
+# ------------------------------------------------------------
+# 2.3 Braces, modifiers, and types
+# ------------------------------------------------------------
+csharp_prefer_braces = true
+dotnet_diagnostic.IDE0011.severity = error        # braces always
+
+dotnet_style_require_accessibility_modifiers = for_non_interface_members
+dotnet_diagnostic.IDE0040.severity = warning      # explicit accessibility modifiers
+dotnet_diagnostic.IDE0036.severity = warning      # modifier order
+
+dotnet_style_readonly_field = true
+dotnet_diagnostic.IDE0044.severity = error        # readonly fields
+
+dotnet_style_predefined_type_for_locals_parameters_members = true
+dotnet_style_predefined_type_for_member_access = true
+dotnet_diagnostic.IDE0049.severity = warning      # string over String (IDE only; not reported on build)
+
+# No this. qualification (IDE only; not reported on build)
+dotnet_style_qualification_for_field = false
+dotnet_style_qualification_for_property = false
+dotnet_style_qualification_for_method = false
+dotnet_style_qualification_for_event = false
+dotnet_diagnostic.IDE0003.severity = suggestion
+dotnet_diagnostic.IDE0009.severity = suggestion
+
+# ------------------------------------------------------------
+# 2.4 var (IDE0007 / IDE0008)
+# var when the type is apparent; explicit type otherwise.
+# ------------------------------------------------------------
+csharp_style_var_for_built_in_types = false
+csharp_style_var_when_type_is_apparent = true
+csharp_style_var_elsewhere = false
+dotnet_diagnostic.IDE0007.severity = error
+dotnet_diagnostic.IDE0008.severity = suggestion   # Roslyn treats factories/await as non-apparent; too noisy as error
+
+# ------------------------------------------------------------
+# 2.5 Modern C# constructs
+# ------------------------------------------------------------
+dotnet_style_prefer_collection_expression = when_types_loosely_match
+dotnet_diagnostic.IDE0300.severity = suggestion      # collection expressions
+dotnet_diagnostic.IDE0301.severity = suggestion
+dotnet_diagnostic.IDE0303.severity = suggestion
+dotnet_diagnostic.IDE0305.severity = suggestion
+
+csharp_style_prefer_primary_constructors = true
+dotnet_diagnostic.IDE0290.severity = warning      # primary constructors for DI
+
+csharp_style_prefer_switch_expression = true
+dotnet_diagnostic.IDE0066.severity = suggestion      # switch expressions
+
+csharp_style_pattern_matching_over_is_with_cast_check = true
+csharp_style_pattern_matching_over_as_with_null_check = true
+dotnet_diagnostic.IDE0019.severity = suggestion      # pattern matching over as + null check
+dotnet_diagnostic.IDE0020.severity = suggestion      # pattern matching over is + cast
+
+csharp_prefer_simple_using_statement = true
+dotnet_diagnostic.IDE0063.severity = suggestion      # using declarations
+
+csharp_style_prefer_null_check_over_type_check = true
+dotnet_diagnostic.IDE0150.severity = suggestion
+
+# Suggestions (IDE hints)
+dotnet_style_object_initializer = true
+dotnet_style_collection_initializer = true
+dotnet_style_coalesce_expression = true
+dotnet_style_null_propagation = true
+csharp_style_implicit_object_creation_when_type_is_apparent = true
+csharp_style_prefer_local_over_anonymous_function = true
+dotnet_diagnostic.IDE0017.severity = suggestion
+dotnet_diagnostic.IDE0028.severity = suggestion
+dotnet_diagnostic.IDE0029.severity = suggestion
+dotnet_diagnostic.IDE0031.severity = suggestion
+dotnet_diagnostic.IDE0039.severity = suggestion
+dotnet_diagnostic.IDE0090.severity = suggestion
+dotnet_diagnostic.IDE0001.severity = suggestion
+dotnet_diagnostic.IDE0002.severity = suggestion
+
+# Expression bodies: block bodies for methods/constructors/operators,
+# expression bodies for properties, indexers, accessors (IDE hints)
+csharp_style_expression_bodied_methods = false
+csharp_style_expression_bodied_constructors = false
+csharp_style_expression_bodied_operators = false
+csharp_style_expression_bodied_properties = true
+csharp_style_expression_bodied_indexers = true
+csharp_style_expression_bodied_accessors = true
+
+# ============================================================
+# 3. Naming (IDE1006)
+# ============================================================
+dotnet_diagnostic.IDE1006.severity = error
+
+# Styles
+dotnet_naming_style.pascal.capitalization = pascal_case
+dotnet_naming_style.camel.capitalization = camel_case
+dotnet_naming_style.i_prefix_pascal.required_prefix = I
+dotnet_naming_style.i_prefix_pascal.capitalization = pascal_case
+dotnet_naming_style.t_prefix_pascal.required_prefix = T
+dotnet_naming_style.t_prefix_pascal.capitalization = pascal_case
+dotnet_naming_style.async_suffix_pascal.required_suffix = Async
+dotnet_naming_style.async_suffix_pascal.capitalization = pascal_case
 dotnet_naming_style.underscore_camel.required_prefix = _
 dotnet_naming_style.underscore_camel.capitalization = camel_case
-dotnet_naming_rule.private_fields_underscore.symbols = private_fields
-dotnet_naming_rule.private_fields_underscore.style = underscore_camel
-dotnet_naming_rule.private_fields_underscore.severity = suggestion
 
-# Test names use underscores (MethodName_Scenario_ExpectedResult)
+# Interfaces: IPascalCase
+dotnet_naming_rule.interfaces_begin_with_i.symbols = interface_symbols
+dotnet_naming_rule.interfaces_begin_with_i.style = i_prefix_pascal
+dotnet_naming_rule.interfaces_begin_with_i.severity = error
+dotnet_naming_symbols.interface_symbols.applicable_kinds = interface
+
+# Type parameters: TPascalCase
+dotnet_naming_rule.type_parameters_begin_with_t.symbols = type_parameter_symbols
+dotnet_naming_rule.type_parameters_begin_with_t.style = t_prefix_pascal
+dotnet_naming_rule.type_parameters_begin_with_t.severity = error
+dotnet_naming_symbols.type_parameter_symbols.applicable_kinds = type_parameter
+
+# Async methods: PascalCaseAsync
+dotnet_naming_rule.async_methods_end_in_async.symbols = async_methods
+dotnet_naming_rule.async_methods_end_in_async.style = async_suffix_pascal
+dotnet_naming_rule.async_methods_end_in_async.severity = error
+dotnet_naming_symbols.async_methods.applicable_kinds = method
+dotnet_naming_symbols.async_methods.required_modifiers = async
+
+# Constants (fields and locals): PascalCase
+dotnet_naming_rule.constants_pascal.symbols = constant_symbols
+dotnet_naming_rule.constants_pascal.style = pascal
+dotnet_naming_rule.constants_pascal.severity = error
+dotnet_naming_symbols.constant_symbols.applicable_kinds = field, local
+dotnet_naming_symbols.constant_symbols.required_modifiers = const
+
+# static readonly fields: PascalCase
+dotnet_naming_rule.static_readonly_pascal.symbols = static_readonly_symbols
+dotnet_naming_rule.static_readonly_pascal.style = pascal
+dotnet_naming_rule.static_readonly_pascal.severity = error
+dotnet_naming_symbols.static_readonly_symbols.applicable_kinds = field
+dotnet_naming_symbols.static_readonly_symbols.required_modifiers = static, readonly
+
+# Other private fields: _camelCase
+dotnet_naming_rule.private_fields_underscore.symbols = private_field_symbols
+dotnet_naming_rule.private_fields_underscore.style = underscore_camel
+dotnet_naming_rule.private_fields_underscore.severity = error
+dotnet_naming_symbols.private_field_symbols.applicable_kinds = field
+dotnet_naming_symbols.private_field_symbols.applicable_accessibilities = private
+
+# Locals and parameters: camelCase
+dotnet_naming_rule.locals_parameters_camel.symbols = local_parameter_symbols
+dotnet_naming_rule.locals_parameters_camel.style = camel
+dotnet_naming_rule.locals_parameters_camel.severity = error
+dotnet_naming_symbols.local_parameter_symbols.applicable_kinds = parameter, local
+
+# Types and all other members (any accessibility): PascalCase
+dotnet_naming_rule.types_members_pascal.symbols = type_member_symbols
+dotnet_naming_rule.types_members_pascal.style = pascal
+dotnet_naming_rule.types_members_pascal.severity = error
+dotnet_naming_symbols.type_member_symbols.applicable_kinds = namespace, class, struct, enum, delegate, method, property, event
+
+# ============================================================
+# 4. .NET analyzers (CA, EF, banned APIs)
+# ============================================================
+
+# Async & cancellation
+dotnet_diagnostic.CA2016.severity = error         # forward CancellationToken
+dotnet_diagnostic.CA1849.severity = error         # call async methods in async methods
+dotnet_diagnostic.CA2007.severity = none          # ConfigureAwait: not needed in ASP.NET Core
+
+# Collections & LINQ
+dotnet_diagnostic.CA1827.severity = error         # Any() instead of Count() > 0
+dotnet_diagnostic.CA1829.severity = error         # Count/Length property instead of Count()
+dotnet_diagnostic.CA1860.severity = error         # Count/Length instead of Any() on collections
+dotnet_diagnostic.CA1854.severity = error         # TryGetValue instead of ContainsKey + indexer
+dotnet_diagnostic.CA1851.severity = suggestion       # possible multiple enumeration
+
+# Types
+dotnet_diagnostic.CA1852.severity = error         # seal internal types
+
+# Serialization & logging
+dotnet_diagnostic.CA1869.severity = error         # reuse JsonSerializerOptions
+dotnet_diagnostic.CA2254.severity = error         # static log templates (no interpolation)
+dotnet_diagnostic.CA1848.severity = none          # LoggerMessage delegates: opt in on hot paths only
+dotnet_diagnostic.CA1873.severity = suggestion    # possibly expensive log arguments
+
+# Exceptions
+dotnet_diagnostic.CA2200.severity = error         # rethrow with throw;
+dotnet_diagnostic.CA1031.severity = none          # catch-all allowed at boundaries (errors.md)
+
+# Strings & culture
+dotnet_diagnostic.CA1307.severity = suggestion         # specify StringComparison
+dotnet_diagnostic.CA1310.severity = error         # StringComparison for correctness
+dotnet_diagnostic.CA1305.severity = suggestion       # specify IFormatProvider
+
+# Security
+dotnet_diagnostic.CA5394.severity = error         # insecure randomness
+dotnet_diagnostic.CA5350.severity = error         # weak crypto (SHA1, 3DES)
+dotnet_diagnostic.CA5351.severity = error         # broken crypto (MD5, DES)
+dotnet_diagnostic.CA5359.severity = error         # disabled cert validation (ServicePointManager only)
+dotnet_diagnostic.CA2326.severity = error         # TypeNameHandling other than None
+dotnet_diagnostic.CA2327.severity = error
+dotnet_diagnostic.CA2328.severity = error
+dotnet_diagnostic.CA2329.severity = error
+dotnet_diagnostic.CA2330.severity = error
+
+dotnet_diagnostic.EF1002.severity = error         # EF Core raw SQL with interpolation
+dotnet_diagnostic.RS0030.severity = error         # banned APIs (BannedSymbols.txt)
+
+# ============================================================
+# 5. Test projects
+# ============================================================
 [tests/**.cs]
-dotnet_diagnostic.CA1707.severity = none
+dotnet_naming_rule.async_methods_end_in_async.severity = none   # async tests without Async suffix
+dotnet_diagnostic.CA1707.severity = none          # underscores in test names
+dotnet_diagnostic.CA1822.severity = none          # test methods are instance methods
+dotnet_diagnostic.CA5394.severity = none          # Random is fine for test data
+
+# ============================================================
+# 6. Generated code
+# ============================================================
+[*.{g.cs,generated.cs,designer.cs}]
+generated_code = true
+
+# ============================================================
+# 7. Other file types
+# ============================================================
+[*.{json,yml,yaml,xml,csproj,props,targets,slnx,http}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+indent_size = 2

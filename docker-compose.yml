@@ -1,0 +1,11 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: src/JMS.Api/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      # Postgres runs on the host machine, not in Docker
+      ConnectionStrings__Default: Host=host.docker.internal;Port=5432;Database=${POSTGRES_DB:?set in .env};Username=${POSTGRES_USER:?set in .env};Password=${POSTGRES_PASSWORD:?set in .env}
