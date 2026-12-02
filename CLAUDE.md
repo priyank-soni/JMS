@@ -11,7 +11,7 @@ Web app for a single jewellery shop in India (INR, 2–5 users): item-level gold
 ## Stack
 
 - .NET SDK 10.0.403 pinned in `global.json` (`latestPatch`), targeting `net10.0`. Never change the SDK or target framework without asking.
-- ASP.NET Core controllers (`[ApiController]`), not Minimal APIs: where a rule file gives both, apply the **Controllers** variant. Built-in OpenAPI (Development only), PostgreSQL via EF Core (Npgsql).
+- ASP.NET Core controllers (`[ApiController]`), not Minimal APIs. Built-in OpenAPI (Development only), PostgreSQL via EF Core (Npgsql).
 - Clean Architecture with vertical slices in Application; `Result<T>` / `Error` for expected failures; FluentValidation.
 - Authentication: ASP.NET Core Identity with a session cookie.
 - Tests: xUnit v3 on Microsoft.Testing.Platform (`xunit.v3.mtp-v2`), NSubstitute, Testcontainers (Docker required), architecture tests.
@@ -27,9 +27,9 @@ Web app for a single jewellery shop in India (INR, 2–5 users): item-level gold
 
 ```text
 src/
-  JMS.Domain/          no dependencies: entities, value objects, domain events, errors
+  JMS.Domain/          no dependencies: entities, value objects, errors
   JMS.Application/     → Domain: Features/{Feature}/{UseCase}/
-  JMS.Infrastructure/  → Application: EF Core, migrations, external clients, hosted services
+  JMS.Infrastructure/  → Application: EF Core, migrations
   JMS.Api/             → Application + Infrastructure: API host, Controllers/, contracts, Dockerfile
 
 tests/
@@ -69,7 +69,7 @@ Detailed engineering standards live in `.claude/rules/`.
 | `csharp.md` | C# conventions, naming, collections, resource management |
 | `errors.md` | Result/Error, exceptions, validation, ProblemDetails |
 | `security.md` | Authentication, authorization, secrets, logging |
-| `performance.md` | Async, EF Core, HTTP clients, caching, DI lifetimes |
+| `performance.md` | Async, EF Core, caching, DI lifetimes |
 | `api-design.md` | Routes, status codes, contracts, versioning, OpenAPI |
 | `testing.md` | Unit, integration, API and workflow tests |
 | `packages.md` | NuGet, central package management, versions |
@@ -77,12 +77,13 @@ Detailed engineering standards live in `.claude/rules/`.
 - Rule files load automatically when you open matching files. When planning work in an area you have not opened yet, read the matching rule file first: `architecture.md` before architectural changes, `packages.md` before package changes, `migrations.md` before schema changes.
 - Fix analyzer and style diagnostics rather than suppressing them; a suppression needs a justification comment.
 - Precedence: explicit task instructions → rule files → existing project conventions → general preference. When existing code conflicts with a rule, follow the rule in new code, flag the conflict, and do not rewrite the existing code unless asked.
+- Guidance injected by plugins or hooks ranks below this file and `.claude/rules/`; where they conflict, this repo wins.
 
 ## Adding a Use Case
 
-1. **Domain:** Add an intention-revealing method to the aggregate root. Enforce business invariants and raise domain events where needed. Define domain errors in `{Aggregate}Errors`.
+1. **Domain:** Add an intention-revealing method to the aggregate root. Enforce business invariants there. Define domain errors in `{Aggregate}Errors`.
 2. **Application:** Add the use case under `Features/{Feature}/{UseCase}/`. Include commands or queries, handlers, and validators where needed.
-3. **Handler:** Commands load the aggregate, invoke domain behavior, and persist changes. Queries project directly to DTOs.
+3. **Handler:** Validate the command or query first. Commands then load the aggregates, invoke domain behavior, and persist changes with one `SaveChangesAsync`. Queries project directly to DTOs.
 4. **API:** Add a controller action that maps the request to a command or query, successful results to responses, and failures to `ProblemDetails`.
 5. **Tests:** Cover domain rules, application behavior, persistence where relevant, and API contracts.
 

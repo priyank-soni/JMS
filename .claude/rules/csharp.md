@@ -45,6 +45,11 @@ paths:
 - Use strongly typed IDs or value objects only where the project already does.
 - Guard public method arguments with `ArgumentNullException.ThrowIfNull`, `ArgumentException.ThrowIfNullOrWhiteSpace`, `ArgumentOutOfRangeException.ThrowIfNegative`. API request validation follows `errors.md`.
 - Use `TimeProvider` (not `DateTime.Now`/`UtcNow`) for testable time; store and compare times in UTC (`DateTimeOffset`).
+- Amounts, weights, rates, and purity are `decimal`, never `double`/`float` (precision in `migrations.md`).
+- Rounding:
+  - Round only in Domain, never in handlers, controllers, or contracts.
+  - Always `Math.Round(value, 2, MidpointRounding.AwayFromZero)`; never the default (banker's) rounding.
+  - Round once per bill line after computing its amount; sum the rounded lines, then compute tax on the subtotal.
 - Use explicit `StringComparison` for string comparisons; use invariant culture for machine-readable formatting.
 
 ## 5. Control Flow & Methods
