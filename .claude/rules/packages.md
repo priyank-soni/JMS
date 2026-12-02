@@ -72,7 +72,7 @@ These may be added to the named project without asking. Still verify the package
 ## Completion Checklist
 After any package change, run and report results:
 1. `dotnet restore`: no errors, no new `NU1xxx` warnings.
-2. Build and tests as in the `CLAUDE.md` workflow.
+2. Build and tests as in the `workflow.md` workflow.
 3. `dotnet list package --vulnerable --include-transitive`: no new vulnerabilities.
 
 In your summary, list each package added, upgraded, or removed with old → new version and the reason.

@@ -21,17 +21,17 @@ paths:
 - Expected outcomes come from the other rule files: status codes and `errorCode` (`errors.md`), policies (`security.md`), contracts and pagination (`api-design.md`).
 
 ## 1. What to Test
-- New or changed business rules → domain unit tests. Money and weight arithmetic (bill line pricing, rounding, GST, balances) gets explicit cases at the rounding midpoints.
+- New or changed business rules → domain unit tests. Money and quantity arithmetic (pricing, rounding, taxes, balances; specifics in `project.md`) gets explicit cases at the rounding midpoints.
 - New or changed validators → unit tests.
 - New or changed handlers, queries, persistence, or transactions → handler integration tests. New or changed controllers, middleware, or exception handling → API integration tests.
 - Bug fixes → a regression test that fails without the fix.
-- Architecture tests (`tests/JMS.ArchitectureTests`) must pass. `LayerDependencyTests` enforces the layer direction in `architecture.md`; use NetArchTest for type-level rules (naming, sealing) only. When adding a project, add it to the layer rules. Never add a reference that breaks them, or loosen them, without asking.
-- Cover the success path, each expected failure, and meaningful boundaries (zero or negative weight, max page size). Do not write tests only to raise coverage.
+- Architecture tests (`tests/*.ArchitectureTests`) must pass. `LayerDependencyTests` enforces the layer direction in `architecture.md`; use NetArchTest for type-level rules (naming, sealing) only. When adding a project, add it to the layer rules. Never add a reference that breaks them, or loosen them, without asking.
+- Cover the success path, each expected failure, and meaningful boundaries (zero or negative quantities, max page size). Do not write tests only to raise coverage.
 
 ## 2. Unit Tests
 - No database, HTTP, filesystem, clock, or network. Use `FakeTimeProvider` for time.
 - Do not mock domain entities, value objects, or the code under test. Never mock `IAppDbContext`, `DbSet`s, or database connections: handlers are covered by integration tests.
-- For expected failures, assert on the `Result` and its `Error` (e.g. the error is `ItemErrors.AlreadySold`), not on exceptions. Assert exceptions only for guard clauses and broken invariants.
+- For expected failures, assert on the `Result` and its `Error` (e.g. the error is `OrderErrors.AlreadyCancelled`), not on exceptions. Assert exceptions only for guard clauses and broken invariants.
 - Domain tests call aggregate methods and assert the returned `Result` and the new state.
 
 ## 3. Integration Tests
@@ -39,19 +39,19 @@ paths:
 - Use a real PostgreSQL via Testcontainers. EF Core InMemory and SQLite do not count as database coverage.
 - Start one container per test assembly with an xUnit v3 assembly fixture (`[assembly: AssemblyFixture(typeof(PostgresFixture))]`, the fixture implementing `IAsyncLifetime`), so test classes run in parallel against it. Never one container per test class.
 - Build the schema by applying migrations at fixture start, never `EnsureCreated()`.
-- Isolate data per test with unique IDs (new GUIDs, unique bill numbers); never depend on an empty table. Tests must pass in any order and in parallel.
+- Isolate data per test with unique IDs (new GUIDs, unique business numbers); never depend on an empty table. Tests must pass in any order and in parallel.
 - Override services only in the test host via `ConfigureTestServices` (connection string, `FakeTimeProvider`). Never add test-only branches (`if (IsTesting)`) to production code.
 - Tag integration tests with `[Trait("Category", "Integration")]` (MTP: `--filter-trait "Category=Integration"`).
 
-### Handler Tests (`JMS.Application.IntegrationTests`)
+### Handler Tests (`*.Application.IntegrationTests`)
 - Resolve the handler from a DI scope of the test host and run it against the database container, without HTTP.
 - Assert on the returned `Result` and the resulting database state.
-- Concurrency: two concurrent sales of the same `Item`, and two concurrent payments on the same `Bill` → one succeeds, one gets `ConcurrencyConflictException` (see `errors.md`).
+- Concurrency: for each contended aggregate in `project.md`, two concurrent conflicting changes → one succeeds, one gets `ConcurrencyConflictException` (see `errors.md`).
 - Idempotency: every row of the table in `api-design.md` §8. For simultaneous requests, assert 409 (not a specific `errorCode`) and then 200 on retry.
 
-### API Tests (`JMS.Api.IntegrationTests`)
+### API Tests (`*.Api.IntegrationTests`)
 - Host the API with `WebApplicationFactory<Program>` and send real HTTP requests. Never call controller methods directly.
-- Authenticate with a test authentication handler that signs in as an Owner or a Staff user per test. Never disable authorization or the fallback policy in the test host.
+- Authenticate with a test authentication handler that signs in as a user with the role each test needs. Never disable authorization or the fallback policy in the test host.
 - Per action:
 
   | Concern | Required test |
@@ -59,9 +59,9 @@ paths:
   | Success | status, body shape, `Location` for 201 |
   | Validation | one 400 case with field-level `errors` from the validator |
   | Business errors | each one: status and `errorCode` |
-  | Owner-only actions | 403 when called as Staff |
+  | Restricted actions | 403 when called by a user the policy rejects |
   | List actions | page size clamped at 100 |
-  | Item sale, payments | 409 on concurrency; payments also every row of `api-design.md` §8 |
+  | Contended aggregates, idempotent `POST`s | 409 on concurrency; idempotent `POST`s also every row of `api-design.md` §8 |
 
 - Covered once, centrally, not per action:
   - **Authorization coverage:** one test enumerates every controller action through `EndpointDataSource` and asserts each requires authorization, except the allow-listed login action. Unauthenticated access then needs no per-action 401 tests.
@@ -69,10 +69,10 @@ paths:
 - Schema: a test applies all migrations to an empty database, and a test asserts `Database.HasPendingModelChanges()` is false so a forgotten migration fails the build (see `migrations.md`).
 
 ### Workflow Tests
-- For each critical business flow, one test chains the endpoints a client would call (e.g. set rate → create bill → take payment → return item) and checks the state after each step through the API. Keep these to a handful.
+- For each critical business flow, one test chains the endpoints a client would call (e.g. create order → take payment → cancel; the critical flows are in `project.md`) and checks the state after each step through the API. Keep these to a handful.
 
 ## 4. Naming & Structure
-- Test names: `Method_Scenario_ExpectedBehavior`, e.g. `CreateBill_WithValidRequest_ReturnsCreated`, `SetMetalRate_AsStaff_ReturnsForbidden`, `SellItem_WhenAlreadySold_ReturnsAlreadySoldError`.
+- Test names: `Method_Scenario_ExpectedBehavior`, e.g. `CreateOrder_WithValidRequest_ReturnsCreated`, `CancelOrder_WithoutPermission_ReturnsForbidden`, `CancelOrder_WhenAlreadyCancelled_ReturnsAlreadyCancelledError`.
 - Test projects mirror the folder structure of the code under test.
 - Arrange-Act-Assert, separated by blank lines. One behavior per test; multiple assertions are fine when they describe that one behavior.
 - Use test data builders for complex objects. Keep shared fixtures for expensive setup (containers, `WebApplicationFactory`) only.
