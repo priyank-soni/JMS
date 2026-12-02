@@ -8,7 +8,7 @@ paths:
 ## Scope & Precedence
 - Applies to all new and modified C# code, including tests (tests may use longer descriptive method names).
 - `.editorconfig` and configured analyzers are the source of truth for formatting and style. When this file and them disagree, they win.
-- Match the conventions of the surrounding code where they don't conflict with these rules (precedence and surgical-change rules are in `CLAUDE.md`).
+- Match the conventions of the surrounding code where they don't conflict with these rules (precedence and surgical-change rules are in `workflow.md`).
 - Related rules: `performance.md`, `errors.md`, `security.md`, `packages.md`, `api-design.md`, `testing.md`, `architecture.md`, `migrations.md`. Each topic has one owner file; follow it there.
 - Do not add NuGet packages without asking (except the pre-approved stack in `packages.md` and the test stack in `testing.md`); prefer the BCL and packages already referenced. Before any package change (including `dotnet add package`), read and follow `.claude/rules/packages.md`.
 - Do not change public API signatures, DTO shapes, or database schema beyond what the task requires; flag any breaking change in your summary (see `api-design.md` for what counts as breaking).
@@ -46,24 +46,11 @@ paths:
 - Guard public method arguments with `ArgumentNullException.ThrowIfNull`, `ArgumentException.ThrowIfNullOrWhiteSpace`, `ArgumentOutOfRangeException.ThrowIfNegative`. API request validation follows `errors.md`.
 - Time comes from an injected `TimeProvider` (the banned-API analyzer enforces it):
   - Stored instants are UTC `DateTimeOffset` from `timeProvider.GetUtcNow()`. Never `GetLocalNow()`: Npgsql rejects non-zero offsets for `timestamptz`.
-  - A shop day is a `DateOnly` in `Asia/Kolkata`, computed by one Domain helper (e.g. `ShopCalendar.Today(DateTimeOffset utcNow)` using `TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata")`). Handlers pass `timeProvider.GetUtcNow()` in; Domain never reads a clock.
-  - Filtering by a shop day converts it to a UTC range (00:00–24:00 IST); never call `.Date` on a stored timestamp.
+  - A business day is a `DateOnly` in the business time zone (`project.md`), computed by one Domain helper (e.g. `BusinessCalendar.Today(DateTimeOffset utcNow)` using `TimeZoneInfo.FindSystemTimeZoneById(...)`). Handlers pass `timeProvider.GetUtcNow()` in; Domain never reads a clock.
+  - Filtering by a business day converts it to a UTC range (00:00–24:00 in the business time zone); never call `.Date` on a stored timestamp.
   - The runtime image needs time-zone data (`tzdata`); chiseled and Alpine images lack it, so check before changing the base image.
-- Numeric values are `decimal`, never `double`/`float`. This table owns their precision (`migrations.md` maps it, `api-design.md` exposes it):
-
-  | Value | Precision |
-  |---|---|
-  | Amount (INR) | (18, 2) |
-  | Weight (grams) | (10, 3) |
-  | Metal rate (INR per gram) | (18, 2) |
-  | Purity (fineness, e.g. 0.916) | (4, 3) |
-
-- Rounding happens only in Domain, never in handlers, controllers, or contracts, and always with `MidpointRounding.AwayFromZero` (never the default banker's rounding):
-  - INR amounts round to 2 decimals. Weights and purity are never rounded beyond their 3 stored decimals.
-  - Each bill line rounds once, after computing its amount; the sum of the rounded lines is the taxable value.
-  - CGST and SGST are computed and rounded separately; IGST is one line. GST rates are not hard-coded; where they come from, whether a bill stores the rate it used, and when IGST applies are decided when billing is designed (ask first).
-  - The total payable rounds to the nearest rupee; the difference is stored and shown as a "Round off" line so the bill adds up exactly.
-  - These GST conventions await confirmation by the shop's CA before billing goes live; flag any change to them.
+- Numeric business values (money, quantities, rates) are `decimal`, never `double`/`float`. The precision table in `project.md` owns their precision (`migrations.md` maps it, `api-design.md` exposes it).
+- Rounding happens only in Domain, never in handlers, controllers, or contracts, and always with `MidpointRounding.AwayFromZero` (never the default banker's rounding). Which values round, to how many places, and in what order is in `project.md`. Tax rates are never hard-coded.
 - Use explicit `StringComparison` for string comparisons; use invariant culture for machine-readable formatting.
 
 ## 5. Control Flow & Methods
@@ -94,5 +81,5 @@ paths:
 - XML doc comments only on public APIs of shared libraries.
 
 ## Before Finishing
-- Build, test, and run the format check as in the `CLAUDE.md` workflow. Before adding or changing tests, open an existing test in the target test project so `testing.md` loads.
+- Build, test, and run the format check as in the `workflow.md` workflow. Before adding or changing tests, open an existing test in the target test project so `testing.md` loads.
 - Never suppress a warning (`#pragma`, `[SuppressMessage]`, `.editorconfig` severity changes) without a justification comment and mentioning it in your summary.

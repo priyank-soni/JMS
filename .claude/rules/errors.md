@@ -1,9 +1,9 @@
 ---
 paths:
-  - "src/JMS.Domain/**/*.cs"
-  - "src/JMS.Application/**/*.cs"
-  - "src/JMS.Infrastructure/**/*.cs"
-  - "src/JMS.Api/**/*.cs"
+  - "src/*.Domain/**/*.cs"
+  - "src/*.Application/**/*.cs"
+  - "src/*.Infrastructure/**/*.cs"
+  - "src/*.Api/**/*.cs"
 ---
 
 # Error Handling
@@ -16,7 +16,7 @@ paths:
 - **Expected** failures (not found, conflict, business rule violation) are return values, not exceptions: return `Result`/`Result<T>` carrying an `Error`. Private helpers may return `null` for "not found"; handlers and public Domain methods return `Result`.
 - Each `Error` has a `Code`, a client-safe `Message`, and an `ErrorType` (`Validation`, `NotFound`, `Conflict`, `BusinessRule`). Domain and application code never reference HTTP status codes.
 - Validation failures use `ValidationError : Error`, which adds `IReadOnlyDictionary<string, string[]> Errors` (field → messages) and has the code `Common.ValidationFailed`.
-- Define errors as `static readonly` fields in a per-feature class: domain errors next to the aggregate in Domain (e.g. `Domain/Items/ItemErrors.cs` → `ItemErrors.AlreadySold`), application-only errors next to the use case in Application. Reuse an existing error before adding a new one; never create inline `new Error(...)` in handlers.
+- Define errors as `static readonly` fields in a per-feature class: domain errors next to the aggregate in Domain (e.g. `Domain/Orders/OrderErrors.cs` → `OrderErrors.AlreadyCancelled`), application-only errors next to the use case in Application. Reuse an existing error before adding a new one; never create inline `new Error(...)` in handlers.
 - **Unexpected** failures (bugs, database outages, broken invariants) are exceptions and propagate to the global handler.
 - Throw only for broken invariants and programmer errors: guard helpers (`ArgumentNullException.ThrowIfNull`, etc.) and `InvalidOperationException` for invalid state.
 
@@ -48,7 +48,7 @@ paths:
   | Situation | Status |
   |---|---|
   | Malformed or invalid request data | 400 (`ValidationProblemDetails`) |
-  | Not authenticated / not permitted (Staff calling an Owner-only action) | 401 / 403 |
+  | Not authenticated / not permitted (a user the action's policy rejects) | 401 / 403 |
   | Resource not found | 404 |
   | State conflict, duplicate, concurrency conflict | 409 |
   | Valid request that violates a business rule | 422 |
@@ -56,7 +56,7 @@ paths:
 
 - `title` and `detail` are client-safe text written for the caller. Never put `ex.Message`, stack traces, SQL, file paths, or type names in a response.
 - Convert failed results to responses only through `result.ToProblem()` (an `ActionResult` extension), which maps `ErrorType` → status (`Validation` 400, `NotFound` 404, `Conflict` 409, `BusinessRule` 422). Controllers never build `ProblemDetails` by hand.
-- Business errors include the `Error.Code` as a machine-readable `errorCode` extension, formatted `Feature.Reason` (e.g. `Item.AlreadySold`). Codes are a public contract: never rename, remove, or reuse one; only add new codes.
+- Business errors include the `Error.Code` as a machine-readable `errorCode` extension, formatted `Feature.Reason` (e.g. `Order.AlreadyCancelled`). Codes are a public contract: never rename, remove, or reuse one; only add new codes.
 - Every problem response includes a `traceId` extension (from `Activity.Current?.Id ?? HttpContext.TraceIdentifier`), set once in `CustomizeProblemDetails`.
 
 ## 6. Validation
@@ -70,13 +70,13 @@ paths:
   ```
   `ToError()` is the one shared helper (in `Application/Common`) that turns a `ValidationResult` into an `Error` of type `Validation` carrying the field errors; `ToProblem()` renders it as `ValidationProblemDetails`. There is no validation pipeline, decorator, or action filter.
 - Which component produces a 400:
-  - Any binding failure (invalid JSON, a wrong value type, an unparseable route or query value) gets the automatic `[ApiController]` 400. `Program.cs` configures `InvalidModelStateResponseFactory` once so it also carries `errorCode` `Common.ValidationFailed`. Route IDs use constraints (`{billId:guid}`).
+  - Any binding failure (invalid JSON, a wrong value type, an unparseable route or query value) gets the automatic `[ApiController]` 400. `Program.cs` configures `InvalidModelStateResponseFactory` once so it also carries `errorCode` `Common.ValidationFailed`. Route IDs use constraints (`{orderId:guid}`).
   - Every other 400 comes from the validator. Request contracts follow `api-design.md` §4 so missing fields reach it.
 - Input validation (shape, required fields, ranges, formats, max lengths) → 400 with field-level `errors`. Business rule checks (state, limits) belong in Domain → 422 or 409.
 - Validation failures are never exceptions.
 
 ## 7. Logging
-- Log unexpected exceptions once, at the handling boundary, at `Error` level, passing the exception object: `logger.LogError(ex, "Failed to create bill {BillId}", billId)`.
+- Log unexpected exceptions once, at the handling boundary, at `Error` level, passing the exception object: `logger.LogError(ex, "Failed to create order {OrderId}", orderId)`.
 - Expected failures (validation, not found, conflicts) log at `Information` or `Debug`, or not at all; never `Error`.
 - Include identifiers needed to diagnose (entity IDs, operation); rely on the logging scope for trace IDs instead of adding them manually.
 - Sensitive data in logs follows `security.md`; this includes exception messages you construct.

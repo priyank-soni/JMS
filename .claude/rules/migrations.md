@@ -8,14 +8,14 @@ paths:
 # Database Migrations (EF Core)
 
 ## Scope
-- Applies to schema changes: entity configurations, the `DbContext` model, and migrations. Schema changes beyond the task need approval (`CLAUDE.md`).
+- Applies to schema changes: entity configurations, the `DbContext` model, and migrations. Schema changes beyond the task need approval (`workflow.md`).
 - Code First: the entity model and its Fluent API configurations are the source of truth for the schema. Every schema change goes through a migration; never change a database with manual DDL or ad-hoc scripts.
 - Map entities with the Fluent API in `IEntityTypeConfiguration<T>` in Infrastructure, never data annotations (see `architecture.md`); Domain stays persistence-ignorant.
 - Do not scaffold from an existing database (`dotnet ef dbcontext scaffold`) during normal development.
 
 ## 1. Creating Migrations
 - Generate migrations with `dotnet ef migrations add <Name>` (commands in `CLAUDE.md`). Never write migration, designer, or model snapshot files by hand.
-- Name migrations in PascalCase after the change: `AddItemHuid`, `CreateBillsTable`. Never `Update1`, `Fix`, or dates.
+- Name migrations in PascalCase after the change: `AddCustomerEmail`, `CreateOrdersTable`. Never `Update1`, `Fix`, or dates.
 - One migration per logical change, committed together with the model change, its designer file, and the updated snapshot.
 - Review every generated migration before finishing:
   - no unintended drops; EF reads a renamed property as drop + add, which loses data
@@ -37,18 +37,18 @@ paths:
 - Destructive operations (`DropTable`, `DropColumn`, narrowing a type, deleting data) need explicit approval and belong in a later release than the code change that stopped using them. List them in the summary.
 
 ## 4. Data Migrations
-- If a migration rewrites or backfills a table that already holds data, say so in the summary. Shop tables stay small; no online-index techniques are needed.
+- If a migration rewrites or backfills a table that already holds data, say so in the summary. Online-index techniques are not used by default; `project.md` states table scale, and adding them is Ask First.
 - Keep data changes in their own migration, separate from schema changes. Data migrations are SQL only, deterministic, and safe to re-run; never call application or domain code from a migration, and never silently overwrite existing values.
 - `HasData` seeds reference data only (lookup values that every environment needs). Never seed test, demo, or environment-specific data.
 
 ## 5. Model Configuration
-- Set explicit string max lengths and required/optional on every property, and `HasPrecision(...)` on every `decimal` per the precision table in `csharp.md`.
+- Set explicit string max lengths and required/optional on every property, and `HasPrecision(...)` on every `decimal` per the precision table in `project.md`.
 - Map value objects as owned or complex types.
 - Store enums as strings (`HasConversion<string>()` with a max length) unless the project already stores integers.
 - Configure delete behavior explicitly for every relationship (`OnDelete(...)`); EF's default cascade on required relationships can delete more than intended.
 - Back critical invariants with database constraints in the same change: unique indexes for business uniqueness, check constraints (`ToTable(t => t.HasCheckConstraint(...))`) for value rules.
 - EF creates foreign-key indexes by convention, and constraint indexes are part of the change. Add other (performance) indexes only with approval (see `performance.md`).
-- Aggregates listed in `architecture.md` §6 use PostgreSQL `xmin` as the concurrency token: `builder.Property<uint>("xmin").IsRowVersion()`.
+- Aggregates listed in `project.md` use PostgreSQL `xmin` as the concurrency token: `builder.Property<uint>("xmin").IsRowVersion()`.
 - Idempotency keys get a unique index (see `api-design.md` §8).
 
 ## 6. Applying Migrations
