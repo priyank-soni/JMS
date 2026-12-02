@@ -28,7 +28,7 @@ paths:
 - SHOULD use `AsSplitQuery()` when including multiple collections.
 - MUST use `ExecuteUpdateAsync` / `ExecuteDeleteAsync` only for set-based changes no aggregate rule governs; changes to items, bills, payments, and rates go through the aggregate (see `architecture.md`).
 - MUST keep transactions short: one `SaveChangesAsync` per use case, no external I/O inside it.
-- MUST use the concurrency token for contended updates (item status, bill balance); see `architecture.md`.
+- MUST use the concurrency tokens defined in `architecture.md` §6 for contended updates.
 - SHOULD note in the summary when a new query filters or sorts on columns that likely lack an index. Do not create performance indexes without asking (unique and constraint indexes follow `migrations.md`).
 
 ## 3. HTTP Clients

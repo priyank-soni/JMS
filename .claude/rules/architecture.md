@@ -17,12 +17,12 @@ paths:
 | Project | May reference | Owns |
 |---|---|---|
 | `JMS.Domain` | nothing (no EF Core, ASP.NET Core, DI, configuration) | entities, value objects, aggregates, domain services, `Result`/`Error` and domain errors |
-| `JMS.Application` | `JMS.Domain` | use cases (commands/queries + handlers), validators, Dtos, `IAppDbContext` and other infrastructure abstractions |
-| `JMS.Infrastructure` | `JMS.Application`, `JMS.Domain` | EF Core `DbContext`, configurations, migrations |
+| `JMS.Application` | `JMS.Domain`, plus the `Microsoft.EntityFrameworkCore` package (never a provider such as Npgsql) | use cases (commands/queries + handlers), validators, Dtos, `IAppDbContext` (one `DbSet<T>` per aggregate root, plus `SaveChangesAsync`) and other infrastructure abstractions |
+| `JMS.Infrastructure` | `JMS.Application`, `JMS.Domain` | EF Core `DbContext` (also the Identity store, see `security.md`), configurations, migrations |
 | `JMS.Api` | `JMS.Application`; `JMS.Infrastructure` only in the composition root | controllers, request/response contracts, `ToProblem()` mapping, middleware, authentication and authorization setup, OpenAPI |
 
 - No circular references, and no shared/common project used to bypass these rules.
-- Enforced by `LayerDependencyTests` (see `testing.md`). A new project needs a defined layer and an entry in those tests.
+- Enforced by `LayerDependencyTests` (see `testing.md`), including: no EF Core in Domain, no Npgsql in Domain or Application. A new project needs a defined layer and an entry in those tests.
 
 ## 2. Domain
 - Use the shop's language for types, methods, API resources, and tests (`Item`, `Bill`, `MetalRate`, `Customer`, `Advance`, `Return`, `Purity`, making charges). Ask when a term is unclear or used inconsistently.
@@ -32,6 +32,8 @@ paths:
 - Value objects are immutable `record`s that validate in a factory method. Add one only when the concept has rules (weight, purity, amount), not for every primitive.
 - Domain services hold logic that spans aggregates or applies a domain policy (e.g. pricing a bill line from weight, rate, and purity); they are stateless and do no I/O.
 - Money and weight arithmetic, including rounding, lives in Domain (see `csharp.md`).
+- Domain has no user entity; it references users by `Guid` (e.g. `Bill.CreatedBy`).
+- Adding or changing an entity property is a schema change: read `migrations.md` before finishing.
 - Persistence ignorance: no EF attributes, no persistence logic, and no navigation properties added only for EF in Domain; mapping lives in `IEntityTypeConfiguration<T>`. A private parameterless constructor for EF is the only allowed concession.
 - No HTTP models, logging, configuration, or DI in Domain. Pass the current time in as a parameter instead of reading a clock.
 
@@ -61,7 +63,8 @@ paths:
 ## 6. Transactions & Consistency
 - One use case owns one transaction: the handler calls `SaveChangesAsync` once at the end. No hidden saves elsewhere.
 - A use case may change several aggregates in that one transaction (creating a `Bill` marks its `Item`s sold; a `Return` updates the `Bill` and restocks the `Item`). Each aggregate still enforces its own invariants through its methods.
-- Contended aggregates carry a concurrency token (PostgreSQL `xmin`; see `migrations.md`), at minimum `Item`, so two counters cannot sell the same piece. A conflict surfaces as 409 (see `errors.md`).
+- `Item` and `Bill` carry a concurrency token (PostgreSQL `xmin`; mapping in `migrations.md`), so two counters cannot sell the same piece or overpay the same bill. A conflict surfaces as 409 (see `errors.md`). This section owns the list: add an aggregate here before giving it a token.
+- `xmin` changes only when the root's own row changes. An operation the token guards must update a column on the root: a payment updates the stored `Bill.AmountPaid`, it does not only insert a `Payment` row.
 
 ## 7. Dependency Injection & Configuration
 - Each project exposes `Add{Layer}()` from a `DependencyInjection.cs`; register services there, not across features.
@@ -71,7 +74,7 @@ paths:
 - No fire-and-forget work in requests (`Task.Run`, unawaited tasks). There is no background job infrastructure; adding one is an Ask First item.
 
 ## 8. Ask First
-Propose these and wait for approval, with a short ADR draft in `docs/adr/NNNN-title.md` (problem, decision, alternatives, consequences):
+These are the architectural items of the Ask First list in `CLAUDE.md`. Propose them with a short ADR draft in `docs/adr/NNNN-title.md` (problem, decision, alternatives, consequences) and wait for approval:
 - a new project, layer, or module, or a change to the dependency rules
 - a new architectural pattern (mediator, repositories, specifications, domain or integration events, outbox, CQRS read models, background jobs)
 - an external integration

@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/JMS.Api/**/*.cs"
+  - "src/JMS.Application/**/*Validator.cs"
   - "src/JMS.Infrastructure/**/*.cs"
   - "**/appsettings*.json"
 ---
@@ -16,9 +17,11 @@ paths:
 
 ## 1. Authentication
 - ASP.NET Core Identity with a session cookie. Do not add new schemes or identity libraries without asking.
+- `AppUser : IdentityUser<Guid>` and the Identity tables live in Infrastructure, in the app's `DbContext`. Roles are Identity roles `Owner` and `Staff`. `ICurrentUser` exposes `UserId` and `IsOwner`.
+- Login and logout are actions on an `AuthController` using `SignInManager`. Do not use `MapIdentityApi` (it maps Minimal API endpoints).
 - Never implement custom token formats, session handling, or password storage; Identity's `PasswordHasher<T>` handles passwords.
 - The authentication cookie is `HttpOnly` and `Secure`.
-- The login endpoint MUST be rate limited; there is no rate-limiting policy yet, so flag it when building login.
+- Brute force: login MUST call `PasswordSignInAsync(..., lockoutOnFailure: true)`, with lockout after 5 failures for 15 minutes. A rate limiter on login is Ask First (add it when the app is exposed to the internet).
 
 ## 2. Authorization
 - Two roles: **Owner** and **Staff**. Every user sees all of the shop's data; there are no tenants and no per-user ownership.

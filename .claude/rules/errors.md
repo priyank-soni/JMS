@@ -2,6 +2,7 @@
 paths:
   - "src/JMS.Domain/**/*.cs"
   - "src/JMS.Application/**/*.cs"
+  - "src/JMS.Infrastructure/**/*.cs"
   - "src/JMS.Api/**/*.cs"
 ---
 
@@ -12,8 +13,9 @@ paths:
 - Use the project's error mechanisms: `Result`/`Result<T>` and `Error` (in `Domain/Common/Results/`, so Domain can return them), per-feature `XxxErrors` classes, `IExceptionHandler`s, and FluentValidation. Do not introduce alternatives (ErrorOr, FluentResults, OneOf, custom result types) without asking.
 
 ## 1. Expected vs. Unexpected Failures
-- **Expected** failures (not found, conflict, business rule violation) are return values, not exceptions: return `Result`/`Result<T>` carrying an `Error`. Simple internal lookups may return `null` instead.
+- **Expected** failures (not found, conflict, business rule violation) are return values, not exceptions: return `Result`/`Result<T>` carrying an `Error`. Private helpers may return `null` for "not found"; handlers and public Domain methods return `Result`.
 - Each `Error` has a `Code`, a client-safe `Message`, and an `ErrorType` (`Validation`, `NotFound`, `Conflict`, `BusinessRule`). Domain and application code never reference HTTP status codes.
+- Validation failures use `ValidationError : Error`, which adds `IReadOnlyDictionary<string, string[]> Errors` (field → messages) and has the code `Common.ValidationFailed`.
 - Define errors as `static readonly` fields in a per-feature class: domain errors next to the aggregate in Domain (e.g. `Domain/Items/ItemErrors.cs` → `ItemErrors.AlreadySold`), application-only errors next to the use case in Application. Reuse an existing error before adding a new one; never create inline `new Error(...)` in handlers.
 - **Unexpected** failures (bugs, database outages, broken invariants) are exceptions and propagate to the global handler.
 - Throw only for broken invariants and programmer errors: guard helpers (`ArgumentNullException.ThrowIfNull`, etc.) and `InvalidOperationException` for invalid state.
@@ -28,7 +30,10 @@ paths:
 
 ## 3. Translating Database Failures
 - Translate EF Core exceptions inside Infrastructure (the `DbContext` implementation). `DbUpdateException` and `NpgsqlException` never reach Domain, Application handlers, or controllers as-is.
-  - `DbUpdateConcurrencyException` (e.g. two counters selling the same `Item`) and unique-constraint violations on save (e.g. a repeated payment `Idempotency-Key`) → Application-defined `ConcurrencyConflictException` / `DuplicateException`, mapped to 409 by a global `IExceptionHandler`. Where possible, check for duplicates in the handler first so the common case returns a `Result`.
+  - The `DbContext` overrides `SaveChangesAsync` and translates:
+    - `DbUpdateConcurrencyException` → Application-defined `ConcurrencyConflictException` (`errorCode` `Common.ConcurrencyConflict`).
+    - `DbUpdateException` whose inner exception is `PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }` → `DuplicateException`, carrying the business `errorCode` for the violated index (e.g. `Payment.DuplicateRequest`; see `api-design.md` §8).
+  - A global `IExceptionHandler` maps both to 409 `ProblemDetails` with their `errorCode`. Check for duplicates in the handler first where possible, so the common case returns a `Result`.
 - Domain code MUST NOT reference infrastructure exception types.
 
 ## 4. Global Exception Handling
@@ -64,6 +69,7 @@ paths:
   }
   ```
   `ToError()` is the one shared helper (in `Application/Common`) that turns a `ValidationResult` into an `Error` of type `Validation` carrying the field errors; `ToProblem()` renders it as `ValidationProblemDetails`. There is no validation pipeline, decorator, or action filter.
+- A body that is not valid JSON gets the automatic `[ApiController]` 400; every other 400 comes from the validator. Request contracts follow `api-design.md` §4 so missing fields reach the validator.
 - Input validation (shape, required fields, ranges, formats, max lengths) → 400 with field-level `errors`. Business rule checks (state, limits) belong in Domain → 422 or 409.
 - Validation failures are never exceptions.
 

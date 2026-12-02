@@ -52,9 +52,10 @@ Tests run on Microsoft.Testing.Platform: use the MTP arguments below. VSTest-sty
 - Fast tests (no Docker): `dotnet test --project tests/JMS.Domain.UnitTests && dotnet test --project tests/JMS.Application.UnitTests && dotnet test --project tests/JMS.ArchitectureTests`
 - Integration tests (Docker running): `dotnet test --project tests/JMS.Application.IntegrationTests && dotnet test --project tests/JMS.Api.IntegrationTests`
 - All tests: `dotnet test --solution JMS.slnx`
-- One method or class: add `--filter-method "*SomeTestName"` or `--filter-class "JMS.Domain.UnitTests.SomeClass"` to a `--project` command
+- One method or class: add `--filter-method "*SomeTestName"` or `--filter-class "*.SomeClass"` to a `--project` command
 - Run the API locally: `dotnet run --project src/JMS.Api`
 - Run the API in Docker: `docker compose up --build` (API on `:8080`; needs `.env`, copied from `.env.example`)
+- Restore local tools (`dotnet-ef`): `dotnet tool restore`
 - Add a migration: `dotnet ef migrations add <Name> --project src/JMS.Infrastructure --startup-project src/JMS.Api`
 - Apply local migrations: `dotnet ef database update --project src/JMS.Infrastructure --startup-project src/JMS.Api`
 - Check vulnerable packages: `dotnet list package --vulnerable --include-transitive`
@@ -91,8 +92,8 @@ Detailed engineering standards live in `.claude/rules/`.
 
 Stop and ask before:
 
-- Adding or upgrading packages, except those explicitly approved in `testing.md`.
-- Adding projects, layers, modules, or architectural patterns.
+- Adding or upgrading packages, except the pre-approved stack in `packages.md` and the test stack in `testing.md`.
+- Adding projects, layers, modules, architectural patterns, or external integrations (these need an ADR draft; see `architecture.md` §8).
 - Breaking API contracts or changing database schemas beyond the task.
 - Weakening security controls, tests, analyzer rules, or coverage thresholds.
 - Introducing new infrastructure such as caching, queues, or rate limiting.

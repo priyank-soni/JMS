@@ -10,7 +10,7 @@ paths:
 - `.editorconfig` and configured analyzers are the source of truth for formatting and style. When this file and them disagree, they win.
 - Match the conventions of the surrounding code where they don't conflict with these rules (precedence and surgical-change rules are in `CLAUDE.md`).
 - Related rules: `performance.md`, `errors.md`, `security.md`, `packages.md`, `api-design.md`, `testing.md`, `architecture.md`, `migrations.md`. Each topic has one owner file; follow it there.
-- Do not add NuGet packages without asking (except the approved test stack in `testing.md`); prefer the BCL and packages already referenced. Before any package change (including `dotnet add package`), read and follow `.claude/rules/packages.md`.
+- Do not add NuGet packages without asking (except the pre-approved stack in `packages.md` and the test stack in `testing.md`); prefer the BCL and packages already referenced. Before any package change (including `dotnet add package`), read and follow `.claude/rules/packages.md`.
 - Do not change public API signatures, DTO shapes, or database schema beyond what the task requires; flag any breaking change in your summary (see `api-design.md` for what counts as breaking).
 
 ## 1. Naming
@@ -22,7 +22,7 @@ paths:
 ## 2. Language Features (C# 14 / .NET 10)
 - Nullable reference types are enabled; new code MUST compile with no nullable warnings.
 - `!` (null-forgiving) only with a comment explaining why the value cannot be null.
-- Use `record` for DTOs and value objects; `required` / `init` for mandatory properties of DTOs and contracts. Entities use factory methods and private setters instead (see `architecture.md`).
+- Use `record` for DTOs and value objects; `required` / `init` for mandatory properties of Dtos and response contracts (request contracts follow `api-design.md` §4). Entities use factory methods and private setters instead (see `architecture.md`).
 - Use primary constructors for DI services; use the parameters directly, do not copy them into `_fields`.
 - Prefer switch expressions and pattern matching over `if`/`else` chains on type or value.
 - Use collection expressions (`[]`, `[..items]`) for initialization.
@@ -44,12 +44,26 @@ paths:
 - No magic strings or numbers: use constants, enums, or `IOptions<T>` for configuration.
 - Use strongly typed IDs or value objects only where the project already does.
 - Guard public method arguments with `ArgumentNullException.ThrowIfNull`, `ArgumentException.ThrowIfNullOrWhiteSpace`, `ArgumentOutOfRangeException.ThrowIfNegative`. API request validation follows `errors.md`.
-- Use `TimeProvider` (not `DateTime.Now`/`UtcNow`) for testable time; store and compare times in UTC (`DateTimeOffset`).
-- Amounts, weights, rates, and purity are `decimal`, never `double`/`float` (precision in `migrations.md`).
-- Rounding:
-  - Round only in Domain, never in handlers, controllers, or contracts.
-  - Always `Math.Round(value, 2, MidpointRounding.AwayFromZero)`; never the default (banker's) rounding.
-  - Round once per bill line after computing its amount; sum the rounded lines, then compute tax on the subtotal.
+- Time comes from an injected `TimeProvider` (the banned-API analyzer enforces it):
+  - Stored instants are UTC `DateTimeOffset` from `timeProvider.GetUtcNow()`. Never `GetLocalNow()`: Npgsql rejects non-zero offsets for `timestamptz`.
+  - A shop day is a `DateOnly` in `Asia/Kolkata`, computed by one Domain helper (e.g. `ShopCalendar.Today(DateTimeOffset utcNow)` using `TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata")`). Handlers pass `timeProvider.GetUtcNow()` in; Domain never reads a clock.
+  - Filtering by a shop day converts it to a UTC range (00:00–24:00 IST); never call `.Date` on a stored timestamp.
+  - The runtime image needs time-zone data (`tzdata`); chiseled and Alpine images lack it, so check before changing the base image.
+- Numeric values are `decimal`, never `double`/`float`. This table owns their precision (`migrations.md` maps it, `api-design.md` exposes it):
+
+  | Value | Precision |
+  |---|---|
+  | Amount (INR) | (18, 2) |
+  | Weight (grams) | (10, 3) |
+  | Metal rate (INR per gram) | (18, 2) |
+  | Purity (fineness, e.g. 0.916) | (4, 3) |
+
+- Rounding happens only in Domain, never in handlers, controllers, or contracts, and always with `MidpointRounding.AwayFromZero` (never the default banker's rounding):
+  - INR amounts round to 2 decimals. Weights and purity are never rounded beyond their 3 stored decimals.
+  - Each bill line rounds once, after computing its amount; the sum of the rounded lines is the taxable value.
+  - CGST and SGST are computed and rounded separately; IGST is one line. GST rates are not hard-coded.
+  - The total payable rounds to the nearest rupee; the difference is stored and shown as a "Round off" line so the bill adds up exactly.
+  - These GST conventions await confirmation by the shop's CA before billing goes live; flag any change to them.
 - Use explicit `StringComparison` for string comparisons; use invariant culture for machine-readable formatting.
 
 ## 5. Control Flow & Methods
