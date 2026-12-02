@@ -2,6 +2,7 @@
 paths:
   - "src/JMS.Api/**/*.cs"
   - "src/JMS.Application/**/*Validator.cs"
+  - "src/JMS.Application/**/*Command.cs"
   - "src/JMS.Infrastructure/**/*.cs"
   - "**/appsettings*.json"
 ---
@@ -18,7 +19,7 @@ paths:
 ## 1. Authentication
 - ASP.NET Core Identity with a session cookie. Do not add new schemes or identity libraries without asking.
 - `AppUser : IdentityUser<Guid>` and the Identity tables live in Infrastructure, in the app's `DbContext`. Roles are Identity roles `Owner` and `Staff`. `ICurrentUser` exposes `UserId` and `IsOwner`.
-- Login and logout are actions on an `AuthController` using `SignInManager`. Do not use `MapIdentityApi` (it maps Minimal API endpoints).
+- Login and logout are actions on an `AuthController`. Do not use `MapIdentityApi` (it maps Minimal API endpoints). Open: how the controller reaches `SignInManager` without referencing Infrastructure (an Application abstraction, or a documented exception) is decided when auth is designed; ask first.
 - Never implement custom token formats, session handling, or password storage; Identity's `PasswordHasher<T>` handles passwords.
 - The authentication cookie is `HttpOnly` and `Secure`.
 - Brute force: login MUST call `PasswordSignInAsync(..., lockoutOnFailure: true)`, with lockout after 5 failures for 15 minutes. A rate limiter on login is Ask First (add it when the app is exposed to the internet).

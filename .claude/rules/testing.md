@@ -47,7 +47,7 @@ paths:
 - Resolve the handler from a DI scope of the test host and run it against the database container, without HTTP.
 - Assert on the returned `Result` and the resulting database state.
 - Concurrency: two concurrent sales of the same `Item`, and two concurrent payments on the same `Bill` → one succeeds, one gets `ConcurrencyConflictException` (see `errors.md`).
-- Idempotency: every row of the table in `api-design.md` §8.
+- Idempotency: every row of the table in `api-design.md` §8. For simultaneous requests, assert 409 (not a specific `errorCode`) and then 200 on retry.
 
 ### API Tests (`JMS.Api.IntegrationTests`)
 - Host the API with `WebApplicationFactory<Program>` and send real HTTP requests. Never call controller methods directly.

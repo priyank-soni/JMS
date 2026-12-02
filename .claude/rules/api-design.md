@@ -41,6 +41,7 @@ paths:
 - Never reuse a request type as a response type, and never share one DTO across unrelated actions.
 - Map requests to commands/queries and Dtos to responses explicitly (static `ToCommand()`/`ToResponse()` or extension methods next to the contract). No reflection-based mappers (AutoMapper, Mapster).
 - Request properties are nullable (`string?`, `decimal?`, `Guid?`) and never use the `required` modifier; the validator decides what is mandatory (see `errors.md` §6). Otherwise a missing field fails during model binding with a different 400 that can expose type names.
+- Commands and queries mirror their request: same property names, same nullability, so the validator sees missing fields and its error keys match the JSON. Handlers read non-null values only after validation passes.
 - Collections in responses are empty arrays, never `null`.
 - Formats:
   - Amounts: `decimal`, always INR, no currency field. Weights: `decimal` grams. Rates: `decimal` INR per gram. Purity: `decimal` fineness (`0.916`). Precision follows `migrations.md`; never `double`/`float`.
@@ -73,14 +74,14 @@ paths:
 
 ## 8. Concurrency & Idempotency
 - Concurrency conflicts on contended aggregates (e.g. selling an `Item`) return 409 through the concurrency token (see `architecture.md` §6). No ETag or `If-Match` headers.
-- Payment and advance `POST`s require an `Idempotency-Key` header, stored in a unique column on the payment row (no middleware). This section owns the behavior; other files point here.
+- Payment and advance `POST`s require an `Idempotency-Key` header, stored in a unique column on the payment row (no middleware). This section owns the behavior; other files point here. Open: the Payment and Advance model (child of `Bill` or its own aggregate, and idempotency for an advance with no bill yet) is decided when billing is designed; ask first.
 
   | Request | Response |
   |---|---|
   | New key | 201, payment created |
   | Same key, same bill, amount, and payment mode (a retry) | 200 with the original payment; the handler finds it by key before saving |
   | Same key, different bill, amount, or payment mode | 409, `errorCode` `Payment.IdempotencyKeyReused` |
-  | Two identical requests at the same moment (the unique index rejects one) | 409, `errorCode` `Payment.DuplicateRequest`; a client retry then gets 200 |
+  | Two identical requests at the same moment | 409 with `Common.ConcurrencyConflict` or `Payment.DuplicateRequest` (whichever constraint PostgreSQL reports first); a client retry then gets 200 |
 
 ## 9. Caching Headers
 - Responses send `Cache-Control: no-store`; all shop data is user-specific or sensitive.

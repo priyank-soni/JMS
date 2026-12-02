@@ -69,7 +69,9 @@ paths:
   }
   ```
   `ToError()` is the one shared helper (in `Application/Common`) that turns a `ValidationResult` into an `Error` of type `Validation` carrying the field errors; `ToProblem()` renders it as `ValidationProblemDetails`. There is no validation pipeline, decorator, or action filter.
-- A body that is not valid JSON gets the automatic `[ApiController]` 400; every other 400 comes from the validator. Request contracts follow `api-design.md` §4 so missing fields reach the validator.
+- Which component produces a 400:
+  - Any binding failure (invalid JSON, a wrong value type, an unparseable route or query value) gets the automatic `[ApiController]` 400. `Program.cs` configures `InvalidModelStateResponseFactory` once so it also carries `errorCode` `Common.ValidationFailed`. Route IDs use constraints (`{billId:guid}`).
+  - Every other 400 comes from the validator. Request contracts follow `api-design.md` §4 so missing fields reach it.
 - Input validation (shape, required fields, ranges, formats, max lengths) → 400 with field-level `errors`. Business rule checks (state, limits) belong in Domain → 422 or 409.
 - Validation failures are never exceptions.
 
