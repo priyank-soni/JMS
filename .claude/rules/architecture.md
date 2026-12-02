@@ -33,7 +33,7 @@ paths:
 - Domain services hold logic that spans aggregates or applies a domain policy (e.g. pricing a bill line from weight, rate, and purity); they are stateless and do no I/O.
 - Money and weight arithmetic, including rounding, lives in Domain (see `csharp.md`).
 - Domain has no user entity; it references users by `Guid` (e.g. `Bill.CreatedBy`).
-- Adding or changing an entity property is a schema change: read `migrations.md` before finishing.
+- Adding or changing an entity property is a schema change: read `migrations.md` before finishing. Adding personal data (customer name, phone, address, PAN) also follows `security.md` §4.
 - Persistence ignorance: no EF attributes, no persistence logic, and no navigation properties added only for EF in Domain; mapping lives in `IEntityTypeConfiguration<T>`. A private parameterless constructor for EF is the only allowed concession.
 - No HTTP models, logging, configuration, or DI in Domain. Pass the current time in as a parameter instead of reading a clock.
 

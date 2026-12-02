@@ -61,7 +61,7 @@ paths:
 - Rounding happens only in Domain, never in handlers, controllers, or contracts, and always with `MidpointRounding.AwayFromZero` (never the default banker's rounding):
   - INR amounts round to 2 decimals. Weights and purity are never rounded beyond their 3 stored decimals.
   - Each bill line rounds once, after computing its amount; the sum of the rounded lines is the taxable value.
-  - CGST and SGST are computed and rounded separately; IGST is one line. GST rates are not hard-coded.
+  - CGST and SGST are computed and rounded separately; IGST is one line. GST rates are not hard-coded; where they come from, whether a bill stores the rate it used, and when IGST applies are decided when billing is designed (ask first).
   - The total payable rounds to the nearest rupee; the difference is stored and shown as a "Round off" line so the bill adds up exactly.
   - These GST conventions await confirmation by the shop's CA before billing goes live; flag any change to them.
 - Use explicit `StringComparison` for string comparisons; use invariant culture for machine-readable formatting.

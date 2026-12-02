@@ -57,7 +57,7 @@ Tests run on Microsoft.Testing.Platform: use the MTP arguments below. VSTest-sty
 - Run the API in Docker: `docker compose up --build` (API on `:8080`; needs `.env`, copied from `.env.example`)
 - Restore local tools (`dotnet-ef`): `dotnet tool restore`
 - Add a migration: `dotnet ef migrations add <Name> --project src/JMS.Infrastructure --startup-project src/JMS.Api`
-- Apply local migrations: `dotnet ef database update --project src/JMS.Infrastructure --startup-project src/JMS.Api`
+- Apply local migrations (ask the user first): `dotnet ef database update --project src/JMS.Infrastructure --startup-project src/JMS.Api`
 - Check vulnerable packages: `dotnet list package --vulnerable --include-transitive`
 
 ## Rules
