@@ -40,14 +40,14 @@ paths:
 - Request and response types are `sealed record`s named `{Action}{Resource}Request` and `{Resource}Response` (e.g. `CreateBillRequest`, `BillResponse`, `BillSummaryResponse`), defined next to the controller.
 - Never reuse a request type as a response type, and never share one DTO across unrelated actions.
 - Map requests to commands/queries and Dtos to responses explicitly (static `ToCommand()`/`ToResponse()` or extension methods next to the contract). No reflection-based mappers (AutoMapper, Mapster).
-- Mark mandatory request properties `required`; optional properties are nullable.
+- Request properties are nullable (`string?`, `decimal?`, `Guid?`) and never use the `required` modifier; the validator decides what is mandatory (see `errors.md` §6). Otherwise a missing field fails during model binding with a different 400 that can expose type names.
 - Collections in responses are empty arrays, never `null`.
 - Formats:
   - Amounts: `decimal`, always INR, no currency field. Weights: `decimal` grams. Rates: `decimal` INR per gram. Purity: `decimal` fineness (`0.916`). Precision follows `migrations.md`; never `double`/`float`.
-  - Dates and times: `DateTimeOffset`, serialized as ISO 8601 UTC. Date-only values (e.g. the date a metal rate applies to): `DateOnly`.
-  - Enums: serialized as strings, never integers.
+  - Dates and times: `DateTimeOffset`, serialized as ISO 8601 UTC. Date-only values are shop days (`DateOnly`, India time; see `csharp.md`), e.g. the date a metal rate applies to.
+  - Enums: camelCase strings (`inStock`), never integers.
   - IDs: GUIDs; never expose sequential database IDs. Human-facing bill numbers are a separate field.
-- Do not change global JSON options; use the project's configured `JsonOptions`.
+- `Program.cs` configures `JsonOptions` once: `JsonStringEnumConverter(JsonNamingPolicy.CamelCase)` and `AllowInputFormatterExceptionMessages = false`. Do not change global JSON options otherwise.
 
 ## 5. Lists, Filtering & Sorting
 - List endpoints never return a bare array. Return a page object: `{ "items": [...], "page": 1, "pageSize": 20, "totalCount": 135 }`.
@@ -72,8 +72,15 @@ paths:
 - Each action's policy (`Staff` or `OwnerOnly`) appears in its summary or description.
 
 ## 8. Concurrency & Idempotency
-- Concurrency conflicts on contended aggregates (e.g. selling an `Item`) return 409 through the concurrency token (see `architecture.md`). No ETag or `If-Match` headers.
-- Payment and advance `POST`s accept a required `Idempotency-Key` header, stored in a unique column on the payment row. A repeat with the same key returns the original payment (200), not a second one. No idempotency middleware.
+- Concurrency conflicts on contended aggregates (e.g. selling an `Item`) return 409 through the concurrency token (see `architecture.md` §6). No ETag or `If-Match` headers.
+- Payment and advance `POST`s require an `Idempotency-Key` header, stored in a unique column on the payment row (no middleware). This section owns the behavior; other files point here.
+
+  | Request | Response |
+  |---|---|
+  | New key | 201, payment created |
+  | Same key, same bill, amount, and payment mode (a retry) | 200 with the original payment; the handler finds it by key before saving |
+  | Same key, different bill, amount, or payment mode | 409, `errorCode` `Payment.IdempotencyKeyReused` |
+  | Two identical requests at the same moment (the unique index rejects one) | 409, `errorCode` `Payment.DuplicateRequest`; a client retry then gets 200 |
 
 ## 9. Caching Headers
 - Responses send `Cache-Control: no-store`; all shop data is user-specific or sensitive.

@@ -12,10 +12,23 @@ paths:
 # NuGet Package Management
 
 ## Scope & Approval
-- Adding, upgrading, or replacing a package requires user approval (see `csharp.md`), except the approved test stack in `testing.md`, which may be added to test projects. This file defines how to propose and apply the change once approved.
+- Adding, upgrading, or replacing a package requires user approval, except the pre-approved stack below and the test stack in `testing.md`. This file defines how to propose and apply the change once approved.
 - Removing an unused package and fixing a reported vulnerability are allowed without approval, but MUST be listed in your summary.
 - Change only the packages the task requires. Never bump, consolidate, or "tidy" unrelated packages.
 - Do not change `global.json`, `TargetFramework`, or `LangVersion` without approval, including to fix a build error.
+
+## Pre-approved Stack
+These may be added to the named project without asking. Still verify the package ID and latest stable version as §1 and §3 require.
+
+| Package | Project |
+|---|---|
+| `Npgsql.EntityFrameworkCore.PostgreSQL` | Infrastructure |
+| `Microsoft.EntityFrameworkCore` | Application (never a provider package there) |
+| `Microsoft.EntityFrameworkCore.Design` (`PrivateAssets="all"`) | Api (startup project for migrations) |
+| `FluentValidation`, `FluentValidation.DependencyInjectionExtensions` | Application |
+| `Microsoft.AspNetCore.Identity.EntityFrameworkCore` | Infrastructure |
+
+- `dotnet-ef` is a local tool in `.config/dotnet-tools.json` (`dotnet tool install dotnet-ef --local`), never global.
 
 ## 1. Before Proposing a Package
 - First check the BCL, ASP.NET Core, and packages already referenced. Search `Directory.Packages.props` for anything that already covers the need.

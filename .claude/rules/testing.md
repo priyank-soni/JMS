@@ -8,7 +8,14 @@ paths:
 
 ## Scope
 - Applies to all test code under `tests/`. Reuse the fixtures and helpers the test projects already have.
-- Approved test stack (may be added to test projects without further approval; versions still go through `packages.md`): **xUnit v3** (`xunit.v3.mtp-v2`), **NSubstitute** (mocking), **Testcontainers** PostgreSQL module, **NetArchTest.eNhancedEdition** (type-level architecture rules; not the unmaintained `NetArchTest.Rules`), **Microsoft.Testing.Extensions.CodeCoverage** (coverage on Microsoft.Testing.Platform; `coverlet.collector` works only with VSTest), **Microsoft.Extensions.TimeProvider.Testing** (`FakeTimeProvider`). Any other test package needs approval.
+- Approved test stack: may be added to test projects without further approval (versions still go through `packages.md`). Any other test package needs approval.
+  - `xunit.v3.mtp-v2` (framework)
+  - `NSubstitute` (mocking)
+  - `Testcontainers.PostgreSql`
+  - `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory`)
+  - `Microsoft.Extensions.TimeProvider.Testing` (`FakeTimeProvider`)
+  - `NetArchTest.eNhancedEdition` (type-level architecture rules; not the unmaintained `NetArchTest.Rules`)
+  - `Microsoft.Testing.Extensions.CodeCoverage` (coverage on Microsoft.Testing.Platform; `coverlet.collector` works only with VSTest)
 - Assertions: use xUnit `Assert`. Never add FluentAssertions (v8+ is commercially licensed).
 - Before writing tests, read an existing test in the same project and match its structure and helpers.
 - Expected outcomes come from the other rule files: status codes and `errorCode` (`errors.md`), policies (`security.md`), contracts and pagination (`api-design.md`).
@@ -30,16 +37,17 @@ paths:
 ## 3. Integration Tests
 ### Setup (shared by all integration tests)
 - Use a real PostgreSQL via Testcontainers. EF Core InMemory and SQLite do not count as database coverage.
-- Start one container per test collection (`ICollectionFixture` + `IAsyncLifetime`) and reuse it; never one per test class.
+- Start one container per test assembly with an xUnit v3 assembly fixture (`[assembly: AssemblyFixture(typeof(PostgresFixture))]`, the fixture implementing `IAsyncLifetime`), so test classes run in parallel against it. Never one container per test class.
 - Build the schema by applying migrations at fixture start, never `EnsureCreated()`.
-- Isolate data per test (unique IDs, transaction rollback, or a reset tool such as Respawn). Tests must pass in any order and in parallel.
+- Isolate data per test with unique IDs (new GUIDs, unique bill numbers); never depend on an empty table. Tests must pass in any order and in parallel.
 - Override services only in the test host via `ConfigureTestServices` (connection string, `FakeTimeProvider`). Never add test-only branches (`if (IsTesting)`) to production code.
 - Tag integration tests with `[Trait("Category", "Integration")]` (MTP: `--filter-trait "Category=Integration"`).
 
 ### Handler Tests (`JMS.Application.IntegrationTests`)
 - Resolve the handler from a DI scope of the test host and run it against the database container, without HTTP.
 - Assert on the returned `Result` and the resulting database state.
-- Concurrency: two concurrent sales of the same `Item` → one succeeds, one gets `ConcurrencyConflictException` (see `errors.md`). A payment repeated with the same `Idempotency-Key` creates one payment.
+- Concurrency: two concurrent sales of the same `Item`, and two concurrent payments on the same `Bill` → one succeeds, one gets `ConcurrencyConflictException` (see `errors.md`).
+- Idempotency: every row of the table in `api-design.md` §8.
 
 ### API Tests (`JMS.Api.IntegrationTests`)
 - Host the API with `WebApplicationFactory<Program>` and send real HTTP requests. Never call controller methods directly.
@@ -49,11 +57,11 @@ paths:
   | Concern | Required test |
   |---|---|
   | Success | status, body shape, `Location` for 201 |
-  | Validation | one 400 case with field-level `errors` |
+  | Validation | one 400 case with field-level `errors` from the validator |
   | Business errors | each one: status and `errorCode` |
   | Owner-only actions | 403 when called as Staff |
   | List actions | page size clamped at 100 |
-  | Item sale, payments | 409 on concurrency or duplicate `Idempotency-Key` |
+  | Item sale, payments | 409 on concurrency; payments also every row of `api-design.md` §8 |
 
 - Covered once, centrally, not per action:
   - **Authorization coverage:** one test enumerates every controller action through `EndpointDataSource` and asserts each requires authorization, except the allow-listed login action. Unauthenticated access then needs no per-action 401 tests.
@@ -77,7 +85,7 @@ paths:
 
 ## 6. Running Tests
 - Before finishing, run the unit and architecture tests, plus integration tests for the affected area (commands in `CLAUDE.md`); run the full suite when the change touches shared code, middleware, DI registration, or the database schema.
-- Coverage target: 80% line coverage overall. Never lower it or add coverage exclusions without approval. Measure with `dotnet test --coverage --coverage-output-format cobertura` when adding critical logic.
+- Coverage target: 80% line coverage overall, measured with `dotnet test --coverage --coverage-output-format cobertura` when adding critical logic. The build does not enforce it; never add coverage exclusions, or lower a threshold once one is configured, without approval.
 - If integration tests cannot run (e.g. Docker unavailable), say so explicitly; never report them as passed.
 - Never delete, skip, or weaken an existing test to make a build pass. If an existing test is wrong, explain why and ask before changing it.
 - When behavior changes on purpose, update the affected tests in the same change and list them in the summary.

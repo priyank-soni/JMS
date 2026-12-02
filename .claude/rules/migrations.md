@@ -36,31 +36,23 @@ paths:
 - Rename or change a column's type in steps across releases: add the new column → backfill → switch the code → drop the old column in a later release.
 - Destructive operations (`DropTable`, `DropColumn`, narrowing a type, deleting data) need explicit approval and belong in a later release than the code change that stopped using them. List them in the summary.
 
-## 4. Large Tables & Data Migrations
-- Flag schema changes on large tables (new indexes, type changes, backfills); they can lock the table. Use PostgreSQL `CREATE INDEX CONCURRENTLY` via `migrationBuilder.Sql(..., suppressTransaction: true)` where needed.
+## 4. Data Migrations
+- If a migration rewrites or backfills a table that already holds data, say so in the summary. Shop tables stay small; no online-index techniques are needed.
 - Keep data changes in their own migration, separate from schema changes. Data migrations are SQL only, deterministic, and safe to re-run; never call application or domain code from a migration, and never silently overwrite existing values.
-- Backfill large tables in batches or with a separate job, not one `UPDATE` inside the migration.
 - `HasData` seeds reference data only (lookup values that every environment needs). Never seed test, demo, or environment-specific data.
 
 ## 5. Model Configuration
-- Set explicit string max lengths and required/optional on every property, and this decimal precision:
-
-  | Value | Precision |
-  |---|---|
-  | Amount (INR) | `HasPrecision(18, 2)` |
-  | Weight (grams) | `HasPrecision(10, 3)` |
-  | Metal rate (INR per gram) | `HasPrecision(18, 2)` |
-  | Purity (fineness, e.g. 0.916) | `HasPrecision(4, 3)` |
+- Set explicit string max lengths and required/optional on every property, and `HasPrecision(...)` on every `decimal` per the precision table in `csharp.md`.
 - Map value objects as owned or complex types.
 - Store enums as strings (`HasConversion<string>()` with a max length) unless the project already stores integers.
 - Configure delete behavior explicitly for every relationship (`OnDelete(...)`); EF's default cascade on required relationships can delete more than intended.
 - Back critical invariants with database constraints in the same change: unique indexes for business uniqueness, check constraints (`ToTable(t => t.HasCheckConstraint(...))`) for value rules.
 - EF creates foreign-key indexes by convention, and constraint indexes are part of the change. Add other (performance) indexes only with approval (see `performance.md`).
-- Contended aggregates (at minimum `Item`) use PostgreSQL `xmin` as the concurrency token (`builder.Property<uint>("xmin").IsRowVersion()`; see `architecture.md`).
-- Payments and advances have a unique index on their `IdempotencyKey` column (see `api-design.md`).
+- Aggregates listed in `architecture.md` §6 use PostgreSQL `xmin` as the concurrency token: `builder.Property<uint>("xmin").IsRowVersion()`.
+- Idempotency keys get a unique index (see `api-design.md` §8).
 
 ## 6. Applying Migrations
-- Apply locally with `dotnet ef database update` (it asks for approval). Never point it at a shared, staging, or production database.
+- Apply locally with `dotnet ef database update`, after asking the user. Never point it at a shared, staging, or production database.
 - Production: back up the database, apply the migration bundle (`dotnet ef migrations bundle`), then start the new API. Never call `Database.Migrate()` at startup.
 
 ## Completion Checklist
@@ -68,6 +60,6 @@ For changes that add or modify a migration, end your summary with **Schema notes
 1. Migration name and what it changes.
 2. Destructive or non-backward-compatible operations, and what a rollback would lose (or "none").
 3. How the generated SQL was reviewed.
-4. Large-table impact, deployment risks, and manual steps, if any.
+4. Deployment risks and manual steps, if any.
 5. Result of `dotnet ef migrations has-pending-model-changes`.
 6. Tests per `testing.md` (migrations applied to an empty database; backfills tested with data).
